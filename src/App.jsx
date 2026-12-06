@@ -1,4 +1,3 @@
-
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import "./App.css";
 
@@ -33,6 +32,7 @@ import RegisterPage from "./pages/RegisterPage.jsx";
 import VolunteerDeliveries from "./pages/VolunteerDeliveries.jsx";
 import VolunteerDashboard from "./pages/VolunteerDashboard.jsx";
 import VolunteerTasks from "./pages/VolunteerTasks.jsx";
+import Notifications from "./pages/Notifications.jsx";
 
 function ApplicationRoutes() {
   const { toast, dismissToast } = useApp();
@@ -56,6 +56,10 @@ function ApplicationRoutes() {
               element={<DonorDonations />}
             />
             <Route
+              path="/dashboard/donor/notifications"
+              element={<Notifications />}
+            />
+            <Route
               path="/dashboard/donor/requests"
               element={<DonorRequests />}
             />
@@ -75,6 +79,10 @@ function ApplicationRoutes() {
               element={<CharityRequests />}
             />
             <Route
+              path="/dashboard/charity/notifications"
+              element={<Notifications />}
+            />
+            <Route
               path="/dashboard/charity/profile"
               element={<CharityProfile />}
             />
@@ -87,6 +95,10 @@ function ApplicationRoutes() {
             <Route
               path="/dashboard/volunteer"
               element={<VolunteerDashboard />}
+            />
+            <Route
+              path="/dashboard/volunteer/notifications"
+              element={<Notifications />}
             />
             <Route
               path="/dashboard/volunteer/tasks"
@@ -107,6 +119,10 @@ function ApplicationRoutes() {
             <Route
               path="/dashboard/admin/donations"
               element={<AdminDonations />}
+            />
+            <Route
+              path="/dashboard/admin/notifications"
+              element={<Notifications />}
             />
             <Route
               path="/dashboard/admin/activity"
