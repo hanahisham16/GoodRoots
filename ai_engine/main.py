@@ -42,15 +42,8 @@ knowledge_base = {
         "The charity must need the donated food.",
         "The charity must have enough capacity.",
         "The charity must collect food before expiration."
-    ],
-
-    "urgency_rules": {
-        1: "High",
-        2: "Medium",
-        3: "Low"
-    }
+    ]
 }
-
 
 # ==========================================
 # 3. INPUT DATA MODELS
@@ -185,10 +178,12 @@ def get_urgency(donation):
 # 8. REASONING AND RECOMMENDATION SCORE
 # ==========================================
 
+
 def reasoning(donation, charity):
 
     score = 50
     reasons = []
+    uncertainties = []
 
     reasons.append("Food category matches charity needs.")
 
@@ -210,9 +205,13 @@ def reasoning(donation, charity):
 
     if charity.capacity is not None:
         reasons.append("Donation quantity fits charity capacity.")
+    else:
+        uncertainties.append("Charity capacity is unknown.")
 
     if charity.pickup_days is not None:
         reasons.append("Charity can collect before expiration.")
+    else:
+        uncertainties.append("Charity pickup time is unknown.")
 
     return {
         "donation_id": donation.id,
@@ -222,7 +221,9 @@ def reasoning(donation, charity):
         "expiry_days": donation.expiry_days,
         "urgency": get_urgency(donation),
         "score": score,
-        "reasons": reasons
+        "reasons": reasons,
+        "uncertainties": uncertainties,
+        "has_uncertainty": len(uncertainties) > 0
     }
 
 

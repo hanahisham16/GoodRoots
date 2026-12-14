@@ -13,6 +13,42 @@ function locationMatches(donationLocation, charityLocation) {
   return donationText.includes(charityText) || usefulWords.some((word) => donationText.includes(word))
 }
 
+export function isDonationEligible(donation, charity) {
+  const needs = charity.foodNeeds || []
+if (!donation?.category || !donation?.expirationDate) return false
+  // Charity must be active
+  if (charity.isActive === false) return false
+
+  // Food category must match charity needs
+const foodMatches = needs.some(
+  (food) =>
+    String(food).trim().toLowerCase() ===
+    String(donation.category).trim().toLowerCase()
+)
+
+  if (!foodMatches) return false
+
+  // Donation quantity must fit charity capacity
+  if (
+    charity.capacity != null &&
+    donation.quantity > charity.capacity
+  ) {
+    return false
+  }
+
+  // Charity must collect before food expiration
+  const daysLeft = daysUntil(donation.expirationDate)
+
+  if (
+    charity.pickupDays != null &&
+    charity.pickupDays > daysLeft
+  ) {
+    return false
+  }
+
+  return daysLeft >= 0
+}
+
 export function recommendDonation(donation, charity) {
   const reasons = []
   let score = 0
@@ -27,12 +63,13 @@ export function recommendDonation(donation, charity) {
     score += 25
     reasons.push('is close to your organization')
   }
+  
 
   const daysLeft = daysUntil(donation.expirationDate)
   if (daysLeft >= 0 && daysLeft <= 2) {
     score += 20
     reasons.push('pickup is time-sensitive')
-  } else if (daysLeft <= 5) {
+  } else if (daysLeft >= 0 && daysLeft <= 5) {
     score += 12
     reasons.push('has a near-term best-by date')
   }

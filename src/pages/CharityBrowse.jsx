@@ -12,6 +12,7 @@ import { getDateOffset, isPastDate } from "../utils/format.js";
 import {
   recommendDonation,
   getAiRecommendations,
+  isDonationEligible,
 } from "../utils/recommendations.js";
 
 function formatDonation(row) {
@@ -207,7 +208,9 @@ function CharityBrowse() {
 
     // Python failed:
     // Use the old JavaScript recommendation as fallback.
+
     return availableDonations
+      .filter((donation) => isDonationEligible(donation, user))
       .map((donation) => ({
         donation,
         recommendation: recommendDonation(donation, user),
@@ -269,10 +272,13 @@ function CharityBrowse() {
   };
 
   // Use the AI recommendation in the details modal too
+
   const selectedRecommendation = selectedDonation
     ? aiSucceeded
       ? aiRecommendations[String(selectedDonation.id)] || null
-      : recommendDonation(selectedDonation, user)
+      : isDonationEligible(selectedDonation, user)
+        ? recommendDonation(selectedDonation, user)
+        : null
     : null;
 
   return (

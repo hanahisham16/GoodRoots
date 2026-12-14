@@ -18,6 +18,7 @@ import { isPastDate } from "../utils/format.js";
 import {
   recommendDonation,
   getAiRecommendations,
+  isDonationEligible,
 } from "../utils/recommendations.js";
 function CharityDashboard() {
   const { user } = useApp();
@@ -175,10 +176,12 @@ function CharityDashboard() {
             donation,
             recommendation: aiRecommendations[String(donation.id)],
           }))
-      : availableDonations.map((donation) => ({
-          donation,
-          recommendation: recommendDonation(donation, user),
-        }))
+      : availableDonations
+          .filter((donation) => isDonationEligible(donation, user))
+          .map((donation) => ({
+            donation,
+            recommendation: recommendDonation(donation, user),
+          }))
   )
     .sort((a, b) => b.recommendation.score - a.recommendation.score)
     .slice(0, 3);
