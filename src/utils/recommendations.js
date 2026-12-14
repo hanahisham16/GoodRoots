@@ -54,7 +54,7 @@ export function recommendDonation(donation, charity) {
   }
 }
 
-const AI_API_URL = 'http://127.0.0.1:8000'
+const AI_API_URL = import.meta.env.VITE_AI_API_URL || 'http://127.0.0.1:8000'
 
 export async function getAiRecommendations(donations, charity) {
   const payload = {
