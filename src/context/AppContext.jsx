@@ -1,166 +1,3 @@
-// import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-// import { createId, roles } from '../data/demoData.js'
-// import { DATA_STORAGE_KEY, SESSION_STORAGE_KEY, loadStoredApp, saveSession, saveStoredApp } from '../utils/storage.js'
-// import AppContext from './appContext.js'
-
-// function publicUser(user) {
-//   if (!user) return null
-//   const safeUser = { ...user }
-//   delete safeUser.password
-//   return safeUser
-// }
-
-// function validateAccount(account) {
-//   const { name, email, password, role, organization, foodNeeds } = account
-//   if (!name?.trim()) throw new Error('Enter your name.')
-//   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '')) throw new Error('Enter a valid email address.')
-//   if (!password || password.length < 6) throw new Error('Password must be at least 6 characters.')
-//   if (!roles.some((item) => item.value === role)) throw new Error('Choose a valid account role.')
-//   if (!organization?.trim()) throw new Error('Enter your organization or group name.')
-//   if (role === 'charity' && (!Array.isArray(foodNeeds) || foodNeeds.length === 0)) {
-//     throw new Error('Choose at least one preferred food category.')
-//   }
-// }
-
-// export function AppProvider({ children }) {
-//   const [initialData] = useState(loadStoredApp)
-//   const [data, setData] = useState(initialData.data)
-//   const dataRef = useRef(data)
-//   const [userId, setUserId] = useState(() => {
-//     const savedUser = initialData.data.users.find((item) => item.id === initialData.userId && item.active)
-//     return savedUser?.id || null
-//   })
-//   const [toast, setToast] = useState(() => initialData.warning
-//     ? { id: createId('toast'), message: initialData.warning, type: 'error' }
-//     : null)
-//   const user = publicUser(data.users.find((item) => item.id === userId && item.active))
-
-//   const notify = useCallback((message, type = 'success') => {
-//     const id = createId('toast')
-//     setToast({ id, message, type })
-//     window.setTimeout(() => {
-//       setToast((current) => current?.id === id ? null : current)
-//     }, 5000)
-//   }, [])
-
-//   useEffect(() => {
-//     const syncStorage = (event) => {
-//       if (event.key === DATA_STORAGE_KEY && event.newValue) {
-//         try {
-//           const nextData = JSON.parse(event.newValue)
-//           if (!Array.isArray(nextData.users) || !Array.isArray(nextData.donations) || !Array.isArray(nextData.requests) || !Array.isArray(nextData.deliveries)) {
-//             notify('Another tab saved invalid demo data. Reload this page to start a fresh workspace.', 'error')
-//             return
-//           }
-//           dataRef.current = nextData
-//           setData(nextData)
-//           const currentAccount = nextData.users.find((item) => item.id === userId && item.active)
-//           if (userId && !currentAccount) {
-//             saveSession(null)
-//             setUserId(null)
-//             notify('This demo account was deactivated in another tab.', 'error')
-//           }
-//         } catch (error) {
-//           console.error('Unable to sync GoodRoots data from another tab.', error)
-//           notify('Changes from another tab could not be loaded.', 'error')
-//         }
-//       }
-
-//       if (event.key === SESSION_STORAGE_KEY) {
-//         const nextUser = dataRef.current.users.find((item) => item.id === event.newValue && item.active)
-//         setUserId(nextUser?.id || null)
-//       }
-//     }
-
-//     window.addEventListener('storage', syncStorage)
-//     return () => window.removeEventListener('storage', syncStorage)
-//   }, [notify, userId])
-
-//   const commitData = useCallback((nextData) => {
-//     dataRef.current = nextData
-//     setData(nextData)
-//     const warning = saveStoredApp(nextData)
-//     if (warning) notify(warning, 'error')
-//   }, [notify])
-
-//   const runWorkflow = useCallback((workflow, successMessage) => {
-//     if (!user) throw new Error('Please sign in before continuing.')
-//     const nextData = workflow(dataRef.current, user)
-//     commitData(nextData)
-//     if (successMessage) notify(successMessage)
-//     return nextData
-//   }, [commitData, notify, user])
-
-//   const login = useCallback(({ email, password }) => {
-//     const normalizedEmail = email?.trim().toLowerCase()
-//     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail || '')) throw new Error('Enter a valid email address.')
-//     if (!password) throw new Error('Enter your password.')
-//     const account = dataRef.current.users.find((item) => item.email.toLowerCase() === normalizedEmail)
-//     if (!account || account.password !== password) throw new Error('Email or password is incorrect.')
-//     if (!account.active) throw new Error('This demo account is inactive. Ask the administrator to reactivate it.')
-//     const sessionWarning = saveSession(account.id)
-//     const safeAccount = publicUser(account)
-//     setUserId(safeAccount.id)
-//     if (sessionWarning) notify(sessionWarning, 'error')
-//     else notify(`Welcome back, ${account.name.split(' ')[0]}!`)
-//     return safeAccount
-//   }, [notify])
-
-//   const register = useCallback((accountDetails) => {
-//     const values = {
-//       ...accountDetails,
-//       name: accountDetails.name?.trim(),
-//       email: accountDetails.email?.trim().toLowerCase(),
-//       organization: accountDetails.organization?.trim(),
-//     }
-//     validateAccount(values)
-//     if (dataRef.current.users.some((item) => item.email.toLowerCase() === values.email)) {
-//       throw new Error('An account with this email already exists.')
-//     }
-
-//     const newAccount = {
-//       id: createId('user'),
-//       name: values.name,
-//       email: values.email,
-//       password: values.password,
-//       role: values.role,
-//       organization: values.organization,
-//       location: values.location?.trim() || 'Central District',
-//       foodNeeds: values.role === 'charity' ? values.foodNeeds || ['Produce'] : [],
-//       active: true,
-//       createdAt: new Date().toISOString(),
-//     }
-//     commitData({ ...dataRef.current, users: [newAccount, ...dataRef.current.users] })
-//     const sessionWarning = saveSession(newAccount.id)
-//     setUserId(newAccount.id)
-//     if (sessionWarning) notify(sessionWarning, 'error')
-//     else notify('Your demo account is ready.')
-//     return publicUser(newAccount)
-//   }, [commitData, notify])
-
-//   const logout = useCallback(() => {
-//     const sessionWarning = saveSession(null)
-//     setUserId(null)
-//     if (sessionWarning) notify(sessionWarning, 'error')
-//   }, [notify])
-
-//   const dismissToast = useCallback(() => setToast(null), [])
-
-//   const value = useMemo(() => ({
-//     data,
-//     user,
-//     toast,
-//     notify,
-//     dismissToast,
-//     login,
-//     register,
-//     logout,
-//     runWorkflow,
-//   }), [data, user, toast, notify, dismissToast, login, register, logout, runWorkflow])
-
-//   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
-// }
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createId, roles } from "../data/demoData.js";
 import {
@@ -172,7 +9,7 @@ import { supabase } from "../lib/supabase.js";
 import AppContext from "./appContext.js";
 
 function publicUser(profile) {
-  if (!profile) return null
+  if (!profile) return null;
 
   return {
     id: profile.id,
@@ -182,8 +19,10 @@ function publicUser(profile) {
     organization: profile.organization_name,
     location: profile.address,
     foodNeeds: profile.food_needs || [],
+    capacity: profile.capacity,
+    pickupDays: profile.pickup_days,
     active: profile.is_active !== false,
-  }
+  };
 }
 
 function validateAccount(account) {
@@ -231,6 +70,14 @@ export function AppProvider({ children }) {
   const dataRef = useRef(data);
 
   const [user, setUser] = useState(null);
+  const refreshUser = useCallback(async () => {
+    if (!user?.id) return;
+
+    const updatedProfile = await getUserProfile(user.id);
+    setUser(updatedProfile);
+
+    return updatedProfile;
+  }, [user?.id]);
   const [authLoading, setAuthLoading] = useState(true);
 
   const [toast, setToast] = useState(() =>
@@ -254,51 +101,49 @@ export function AppProvider({ children }) {
     let active = true;
     let requestNumber = 0;
 
-  
-const loadProfile = async (authUser) => {
-  const currentRequest = ++requestNumber
+    const loadProfile = async (authUser) => {
+      const currentRequest = ++requestNumber;
 
-  if (!authUser) {
-    if (active) {
-      setUser(null)
-      setAuthLoading(false)
-    }
-    return
-  }
+      if (!authUser) {
+        if (active) {
+          setUser(null);
+          setAuthLoading(false);
+        }
+        return;
+      }
 
-  try {
-    const profile = await getUserProfile(authUser.id)
+      try {
+        const profile = await getUserProfile(authUser.id);
 
-    if (!active || currentRequest !== requestNumber) return
+        if (!active || currentRequest !== requestNumber) return;
 
-    if (!profile.active) {
-      setUser(null)
+        if (!profile.active) {
+          setUser(null);
 
-      notify(
-        'Your account has been deactivated. Please contact an administrator.',
-        'error'
-      )
+          notify(
+            "Your account has been deactivated. Please contact an administrator.",
+            "error",
+          );
 
-      await supabase.auth.signOut()
-      return
-    }
+          await supabase.auth.signOut();
+          return;
+        }
 
-    setUser(profile)
-  } catch (error) {
-    console.error('Unable to load user profile:', error)
+        setUser(profile);
+      } catch (error) {
+        console.error("Unable to load user profile:", error);
 
-    if (active && currentRequest === requestNumber) {
-      setUser(null)
-      notify('Could not load your account information.', 'error')
-      await supabase.auth.signOut()
-    }
-  } finally {
-    if (active && currentRequest === requestNumber) {
-      setAuthLoading(false)
-    }
-  }
-}
-
+        if (active && currentRequest === requestNumber) {
+          setUser(null);
+          notify("Could not load your account information.", "error");
+          await supabase.auth.signOut();
+        }
+      } finally {
+        if (active && currentRequest === requestNumber) {
+          setAuthLoading(false);
+        }
+      }
+    };
 
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
@@ -434,52 +279,54 @@ const loadProfile = async (authUser) => {
   }, []);
 
   // Login with Supabase
- 
-const login = useCallback(async ({ email, password }) => {
-  const normalizedEmail = email?.trim().toLowerCase()
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail || '')) {
-    throw new Error('Enter a valid email address.')
-  }
+  const login = useCallback(
+    async ({ email, password }) => {
+      const normalizedEmail = email?.trim().toLowerCase();
 
-  if (!password) throw new Error('Enter your password.')
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail || "")) {
+        throw new Error("Enter a valid email address.");
+      }
 
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: normalizedEmail,
-    password,
-  })
+      if (!password) throw new Error("Enter your password.");
 
-  if (error) {
-    if (error.message.toLowerCase().includes('email not confirmed')) {
-      throw new Error('Please confirm your email before logging in.')
-    }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      });
 
-    throw error
-  }
+      if (error) {
+        if (error.message.toLowerCase().includes("email not confirmed")) {
+          throw new Error("Please confirm your email before logging in.");
+        }
 
-  try {
-    const profile = await getUserProfile(data.user.id)
+        throw error;
+      }
 
-    if (!profile.active) {
-      await supabase.auth.signOut()
-      setUser(null)
+      try {
+        const profile = await getUserProfile(data.user.id);
 
-      throw new Error(
-        'Your account has been deactivated. Please contact an administrator.'
-      )
-    }
+        if (!profile.active) {
+          await supabase.auth.signOut();
+          setUser(null);
 
-    setUser(profile)
-    notify(`Welcome back, ${profile.name.split(' ')[0]}!`)
+          throw new Error(
+            "Your account has been deactivated. Please contact an administrator.",
+          );
+        }
 
-    return profile
-  } catch (profileError) {
-    await supabase.auth.signOut()
-    setUser(null)
-    throw profileError
-  }
-}, [notify])
+        setUser(profile);
+        notify(`Welcome back, ${profile.name.split(" ")[0]}!`);
 
+        return profile;
+      } catch (profileError) {
+        await supabase.auth.signOut();
+        setUser(null);
+        throw profileError;
+      }
+    },
+    [notify],
+  );
 
   // Logout from Supabase
   const logout = useCallback(async () => {
@@ -508,6 +355,7 @@ const login = useCallback(async ({ email, password }) => {
       register,
       logout,
       runWorkflow,
+      refreshUser,
     }),
     [
       data,
@@ -520,6 +368,7 @@ const login = useCallback(async ({ email, password }) => {
       register,
       logout,
       runWorkflow,
+      refreshUser,
     ],
   );
 

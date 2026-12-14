@@ -6,13 +6,15 @@ import { useApp } from '../context/useApp.js'
 import { foodCategories } from '../data/demoData.js'
 
 function CharityProfile() {
-  const { user } = useApp()
+  const { user, refreshUser } = useApp()
 
   const [form, setForm] = useState({
     name: user.name || '',
     organization: user.organization || '',
     location: user.location || '',
     foodNeeds: user.foodNeeds?.length ? user.foodNeeds : ['Produce'],
+    capacity: user.capacity ?? '',
+    pickupDays: user.pickupDays ?? '',
   })
 
   const [error, setError] = useState('')
@@ -49,6 +51,22 @@ function CharityProfile() {
       return
     }
 
+    const capacity =
+      form.capacity === '' ? null : Number(form.capacity)
+
+    const pickupDays =
+      form.pickupDays === '' ? null : Number(form.pickupDays)
+
+    if (
+      (capacity !== null &&
+        (!Number.isInteger(capacity) || capacity < 0)) ||
+      (pickupDays !== null &&
+        (!Number.isInteger(pickupDays) || pickupDays < 0))
+    ) {
+      setError('Capacity and pickup days must be valid non-negative numbers.')
+      return
+    }
+
     setSaving(true)
     setError('')
     setSuccess('')
@@ -61,10 +79,14 @@ function CharityProfile() {
           organization_name: form.organization.trim(),
           address: form.location.trim(),
           food_needs: form.foodNeeds,
+          capacity,
+          pickup_days: pickupDays,
         })
         .eq('id', user.id)
 
       if (updateError) throw updateError
+
+      await refreshUser()
 
       setSuccess('Organization profile saved successfully.')
     } catch (saveError) {
@@ -124,6 +146,32 @@ function CharityProfile() {
               placeholder="e.g. Central District"
               required
               value={form.location}
+            />
+          </label>
+
+          <label className="form-field">
+            <span>Maximum food capacity</span>
+            <input
+              type="number"
+              name="capacity"
+              min="0"
+              step="1"
+              placeholder="e.g. 50"
+              onChange={updateField}
+              value={form.capacity}
+            />
+          </label>
+
+          <label className="form-field">
+            <span>Pickup preparation days</span>
+            <input
+              type="number"
+              name="pickupDays"
+              min="0"
+              step="1"
+              placeholder="e.g. 1"
+              onChange={updateField}
+              value={form.pickupDays}
             />
           </label>
         </div>

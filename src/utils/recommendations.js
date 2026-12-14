@@ -53,3 +53,60 @@ export function recommendDonation(donation, charity) {
     reason: reasons.length ? `Recommended because it ${reasonList}.` : 'It is available, but does not closely match your saved needs or location.',
   }
 }
+
+const AI_API_URL = 'http://127.0.0.1:8000'
+
+export async function getAiRecommendations(donations, charity) {
+  const payload = {
+    charity: {
+      id: String(charity.id),
+      name: charity.organizationName || charity.name || 'Charity',
+      needs: charity.foodNeeds || [],
+      location: charity.location || '',
+      capacity: charity.capacity ?? null,
+      pickup_days: charity.pickupDays ?? null,
+      active: charity.isActive !== false,
+    },
+    donations: donations.map((donation) => ({
+      id: String(donation.id),
+      food: donation.category,
+      quantity: donation.quantity,
+      location: donation.location,
+      expiry_days: Math.max(0, daysUntil(donation.expirationDate)),
+    })),
+  }
+
+  const response = await fetch(`${AI_API_URL}/recommendations`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  })
+
+  if (!response.ok) {
+    throw new Error('Failed to get AI recommendations')
+  }
+
+  const data = await response.json()
+
+  return Object.fromEntries(
+    data.recommendations.map((item) => {
+      let label = 'Less Suitable'
+
+      if (item.score >= 70) label = 'Highly Recommended'
+      else if (item.score >= 45) label = 'Recommended'
+
+      return [
+        String(item.donation_id),
+        {
+          score: item.score,
+          label,
+          reason: item.reasons.join(' '),
+          urgency: item.urgency,
+        },
+      ]
+    })
+  )
+}

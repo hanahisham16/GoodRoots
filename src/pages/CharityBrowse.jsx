@@ -1,16 +1,18 @@
-
-import { Search, SlidersHorizontal } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import DashboardPageHeader from '../components/DashboardPageHeader.jsx'
-import DonationCard from '../components/DonationCard.jsx'
-import DonationDetailsModal from '../components/DonationDetailsModal.jsx'
-import EmptyState from '../components/EmptyState.jsx'
-import { useApp } from '../context/useApp.js'
-import { supabase } from '../lib/supabase.js'
-import { foodCategories } from '../data/demoData.js'
-import { getDateOffset, isPastDate } from '../utils/format.js'
-import { recommendDonation } from '../utils/recommendations.js'
+import { Search, SlidersHorizontal } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import DashboardPageHeader from "../components/DashboardPageHeader.jsx";
+import DonationCard from "../components/DonationCard.jsx";
+import DonationDetailsModal from "../components/DonationDetailsModal.jsx";
+import EmptyState from "../components/EmptyState.jsx";
+import { useApp } from "../context/useApp.js";
+import { supabase } from "../lib/supabase.js";
+import { foodCategories } from "../data/demoData.js";
+import { getDateOffset, isPastDate } from "../utils/format.js";
+import {
+  recommendDonation,
+  getAiRecommendations,
+} from "../utils/recommendations.js";
 
 function formatDonation(row) {
   return {
@@ -18,188 +20,260 @@ function formatDonation(row) {
     donorId: row.donor_id,
     name: row.food_name,
     category: row.category,
-    description: row.description || '',
+    description: row.description || "",
     quantity: Number(row.quantity),
     unit: row.unit,
     location: row.location,
     expirationDate: row.expiration_date,
     pickupDeadline: row.pickup_deadline?.slice(0, 10),
-    image: row.image_url || '',
-    status: row.status.charAt(0).toUpperCase() + row.status.slice(1).toLowerCase(),
+    image: row.image_url || "",
+    status:
+      row.status.charAt(0).toUpperCase() + row.status.slice(1).toLowerCase(),
     createdAt: row.created_at,
-  }
+  };
 }
 
 function CharityBrowse() {
-  const { user, notify } = useApp()
+  const { user, notify } = useApp();
 
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [donations, setDonations] = useState([])
-  const [myRequests, setMyRequests] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [sending, setSending] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [donations, setDonations] = useState([]);
+  const [myRequests, setMyRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
 
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('All categories')
-  const [location, setLocation] = useState('')
-  const [expiresWithin, setExpiresWithin] = useState('Any date')
+  // Python AI recommendations
+  const [aiRecommendations, setAiRecommendations] = useState({});
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiSucceeded, setAiSucceeded] = useState(false);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("All categories");
+  const [location, setLocation] = useState("");
+  const [expiresWithin, setExpiresWithin] = useState("Any date");
 
-  const today = getDateOffset(0)
-  const donationId = searchParams.get('donation')
+  const today = getDateOffset(0);
+  const donationId = searchParams.get("donation");
 
   const fetchBrowseData = useCallback(async () => {
-    if (!user?.id) return
+    if (!user?.id) return;
 
-    setLoading(true)
-    setError('')
+    setLoading(true);
+    setError("");
 
     try {
       // Get available donations
       const { data: donationData, error: donationError } = await supabase
-        .from('donations')
-        .select('*')
-        .eq('status', 'available')
-        .order('created_at', { ascending: false })
+        .from("donations")
+        .select("*")
+        .eq("status", "available")
+        .order("created_at", { ascending: false });
 
-      if (donationError) throw donationError
+      if (donationError) throw donationError;
 
       // Get this charity's previous requests
       const { data: requestData, error: requestError } = await supabase
-        .from('donation_requests')
-        .select('donation_id, status')
-        .eq('charity_id', user.id)
+        .from("donation_requests")
+        .select("donation_id, status")
+        .eq("charity_id", user.id);
 
-      if (requestError) throw requestError
+      if (requestError) throw requestError;
 
-      setDonations((donationData || []).map(formatDonation))
-      setMyRequests(requestData || [])
+      setDonations((donationData || []).map(formatDonation));
+      setMyRequests(requestData || []);
     } catch (err) {
-      setError(err.message)
+      setError(err.message);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [user?.id])
+  }, [user?.id]);
 
   useEffect(() => {
-    fetchBrowseData()
-  }, [fetchBrowseData])
+    fetchBrowseData();
+  }, [fetchBrowseData]);
 
   const selectedDonation = useMemo(
-    () => donations.find((item) => item.id === donationId),
-    [donations, donationId]
-  )
+    () => donations.find((item) => String(item.id) === donationId),
+    [donations, donationId],
+  );
 
   const closeDetails = () => {
-    setSearchParams({}, { replace: true })
-  }
+    setSearchParams({}, { replace: true });
+  };
 
+  // Apply search and filters before sending donations to the AI
   const availableDonations = useMemo(() => {
     return donations.filter((donation) => {
       if (
-        donation.status !== 'Available' ||
+        donation.status !== "Available" ||
         donation.expirationDate < today ||
         donation.pickupDeadline < today
       ) {
-        return false
+        return false;
       }
 
       const searchText =
-        `${donation.name} ${donation.description} ${donation.category} ${donation.location}`.toLowerCase()
+        `${donation.name} ${donation.description} ${donation.category} ${donation.location}`.toLowerCase();
 
-      if (!searchText.includes(search.toLowerCase())) return false
+      if (!searchText.includes(search.toLowerCase())) return false;
 
-      if (
-        category !== 'All categories' &&
-        donation.category !== category
-      ) {
-        return false
+      if (category !== "All categories" && donation.category !== category) {
+        return false;
       }
 
       if (
         location &&
         !donation.location.toLowerCase().includes(location.toLowerCase())
       ) {
-        return false
+        return false;
       }
 
       if (
-        expiresWithin !== 'Any date' &&
+        expiresWithin !== "Any date" &&
         donation.expirationDate > getDateOffset(Number(expiresWithin))
       ) {
-        return false
+        return false;
       }
 
-      return true
-    })
-  }, [donations, search, category, location, expiresWithin, today])
+      return true;
+    });
+  }, [donations, search, category, location, expiresWithin, today]);
 
+  // Get recommendations from Python AI Engine
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadAiRecommendations() {
+      if (!user?.id) {
+        setAiRecommendations({});
+        setAiSucceeded(false);
+        setAiLoading(false);
+        return;
+      }
+
+      if (!availableDonations.length) {
+        setAiRecommendations({});
+        setAiSucceeded(true);
+        setAiLoading(false);
+        return;
+      }
+
+      setAiLoading(true);
+      setAiSucceeded(false);
+
+      try {
+        const results = await getAiRecommendations(availableDonations, user);
+
+        if (!cancelled) {
+          setAiRecommendations(results);
+          setAiSucceeded(true);
+        }
+      } catch (err) {
+        console.error("AI recommendation error:", err);
+
+        if (!cancelled) {
+          setAiRecommendations({});
+          setAiSucceeded(false);
+        }
+      } finally {
+        if (!cancelled) {
+          setAiLoading(false);
+        }
+      }
+    }
+
+    loadAiRecommendations();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [availableDonations, user]);
+
+  // Use AI scores when available, otherwise use the existing recommendation function
   const rankedDonations = useMemo(() => {
+    // Python worked successfully:
+    // Show only donations that passed AI constraints.
+    if (aiSucceeded) {
+      return availableDonations
+        .filter((donation) =>
+          Object.hasOwn(aiRecommendations, String(donation.id)),
+        )
+        .map((donation) => ({
+          donation,
+          recommendation: aiRecommendations[String(donation.id)],
+        }))
+        .sort((a, b) => b.recommendation.score - a.recommendation.score);
+    }
+
+    // Python failed:
+    // Use the old JavaScript recommendation as fallback.
     return availableDonations
       .map((donation) => ({
         donation,
         recommendation: recommendDonation(donation, user),
       }))
-      .sort(
-        (a, b) =>
-          b.recommendation.score - a.recommendation.score
-      )
-  }, [availableDonations, user])
+      .sort((a, b) => b.recommendation.score - a.recommendation.score);
+  }, [availableDonations, aiRecommendations, aiSucceeded, user]);
 
   const hasRequested = (id) =>
-    myRequests.some((request) => request.donation_id === id)
+    myRequests.some((request) => String(request.donation_id) === String(id));
 
   const requestState = selectedDonation
     ? hasRequested(selectedDonation.id)
-      ? 'requested'
-      : selectedDonation.status !== 'Available' ||
+      ? "requested"
+      : selectedDonation.status !== "Available" ||
           isPastDate(selectedDonation.expirationDate) ||
           isPastDate(selectedDonation.pickupDeadline)
-        ? 'expired'
-        : 'ready'
-    : 'ready'
+        ? "expired"
+        : "ready"
+    : "ready";
 
+  const handleRequest = async (note) => {
+    if (!selectedDonation || sending) return;
 
-const handleRequest = async (note) => {
-  if (!selectedDonation || sending) return
+    setSending(true);
 
-  setSending(true)
+    try {
+      if (hasRequested(selectedDonation.id)) {
+        throw new Error(
+          "Your organization has already requested this donation.",
+        );
+      }
 
-  try {
-    if (hasRequested(selectedDonation.id)) {
-      throw new Error(
-        'Your organization has already requested this donation.'
-      )
+      if (
+        selectedDonation.status !== "Available" ||
+        isPastDate(selectedDonation.expirationDate) ||
+        isPastDate(selectedDonation.pickupDeadline)
+      ) {
+        throw new Error(
+          "This donation is no longer available or has passed its pickup date.",
+        );
+      }
+
+      const { error } = await supabase.rpc("request_donation", {
+        p_donation_id: selectedDonation.id,
+        p_message: note.trim(),
+      });
+
+      if (error) throw error;
+
+      notify("Request sent. The donor will review it soon.");
+
+      closeDetails();
+      await fetchBrowseData();
+    } catch (err) {
+      notify(err.message, "error");
+    } finally {
+      setSending(false);
     }
+  };
 
-    if (
-      selectedDonation.status !== 'Available' ||
-      isPastDate(selectedDonation.expirationDate) ||
-      isPastDate(selectedDonation.pickupDeadline)
-    ) {
-      throw new Error(
-        'This donation is no longer available or has passed its pickup date.'
-      )
-    }
-
-    const { error } = await supabase.rpc('request_donation', {
-      p_donation_id: selectedDonation.id,
-      p_message: note.trim(),
-    })
-
-    if (error) throw error
-
-    notify('Request sent. The donor will review it soon.')
-
-    closeDetails()
-    await fetchBrowseData()
-  } catch (err) {
-    notify(err.message, 'error')
-  } finally {
-    setSending(false)
-  }
-}
-
+  // Use the AI recommendation in the details modal too
+  const selectedRecommendation = selectedDonation
+    ? aiSucceeded
+      ? aiRecommendations[String(selectedDonation.id)] || null
+      : recommendDonation(selectedDonation, user)
+    : null;
 
   return (
     <div className="dashboard-page">
@@ -209,10 +283,12 @@ const handleRequest = async (note) => {
       />
 
       <div className="browse-intro">
-        <span><SlidersHorizontal size={18} /></span>
+        <span>
+          <SlidersHorizontal size={18} />
+        </span>
         <p>
-          Suggestions are sorted using a simple, transparent match of food
-          needs, neighborhood, and pickup urgency.
+          Suggestions are sorted using AI-powered matching of food needs,
+          location, and pickup urgency.
         </p>
       </div>
 
@@ -282,35 +358,34 @@ const handleRequest = async (note) => {
         <>
           <div className="results-heading">
             <strong>
-              {rankedDonations.length}{' '}
+              {rankedDonations.length}{" "}
               {rankedDonations.length === 1
-                ? 'available donation'
-                : 'available donations'}
+                ? "available donation"
+                : "available donations"}
             </strong>
-            <span>Recommended matches appear first</span>
+
+            <span>
+              {aiLoading
+                ? "AI is analyzing donations..."
+                : "Recommended matches appear first"}
+            </span>
           </div>
 
           {rankedDonations.length ? (
             <div className="donation-card-grid">
               {rankedDonations.map(({ donation, recommendation }) => {
-                const alreadyRequested = hasRequested(donation.id)
+                const alreadyRequested = hasRequested(donation.id);
 
                 return (
                   <DonationCard
                     key={donation.id}
                     donation={donation}
                     recommendation={recommendation}
-                    requestState={
-                      alreadyRequested ? 'requested' : 'ready'
-                    }
-                    onView={() =>
-                      setSearchParams({ donation: donation.id })
-                    }
-                    onRequest={() =>
-                      setSearchParams({ donation: donation.id })
-                    }
+                    requestState={alreadyRequested ? "requested" : "ready"}
+                    onView={() => setSearchParams({ donation: donation.id })}
+                    onRequest={() => setSearchParams({ donation: donation.id })}
                   />
-                )
+                );
               })}
             </div>
           ) : (
@@ -326,14 +401,14 @@ const handleRequest = async (note) => {
         <DonationDetailsModal
           donation={selectedDonation}
           donor={null}
-          recommendation={recommendDonation(selectedDonation, user)}
+          recommendation={selectedRecommendation}
           onClose={closeDetails}
           onRequest={handleRequest}
           requestState={requestState}
         />
       )}
     </div>
-  )
+  );
 }
 
-export default CharityBrowse
+export default CharityBrowse;
