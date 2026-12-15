@@ -20,7 +20,9 @@ function AuthPage({ isRegister = false }) {
     password: '',
     role: 'donor',
     organization: '',
-    location: '',
+    street: '',
+    city: '',
+    governorate: '',
     foodNeeds: ['Produce'],
   })
 
@@ -156,12 +158,38 @@ function AuthPage({ isRegister = false }) {
                 </label>
 
                 <label className="form-field">
-                  <span>Neighborhood <small>(optional)</small></span>
+                  <span>Street address</span>
                   <input
-                    name="location"
+                    autoComplete="street-address"
+                    name="street"
                     onChange={updateField}
-                    placeholder="e.g. Central District"
-                    value={account.location}
+                    placeholder="e.g. El Bahr Street, Building 12"
+                    required
+                    value={account.street}
+                  />
+                </label>
+
+                <label className="form-field">
+                  <span>City</span>
+                  <input
+                    autoComplete="address-level2"
+                    name="city"
+                    onChange={updateField}
+                    placeholder="e.g. Tanta"
+                    required
+                    value={account.city}
+                  />
+                </label>
+
+                <label className="form-field">
+                  <span>Governorate</span>
+                  <input
+                    autoComplete="address-level1"
+                    name="governorate"
+                    onChange={updateField}
+                    placeholder="e.g. Gharbia"
+                    required
+                    value={account.governorate}
                   />
                 </label>
 

@@ -21,6 +21,57 @@
   line-height: 1.6;
 }
 
+.delivery-directions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid #285943;
+  border-radius: 8px;
+  color: #285943;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  transition: 0.2s ease;
+}
+
+.delivery-directions:hover {
+  background: #285943;
+  color: white;
+}
+
+.profile-location-section {
+  margin-top: 28px;
+}
+
+.profile-location-section h3 {
+  margin-bottom: 8px;
+}
+
+.profile-location-section > p {
+  margin-bottom: 16px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.location-picker-hint,
+.location-picker-coordinates,
+.location-picker-warning {
+  margin: 10px 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.location-picker-warning {
+  color: #b45309;
+}
+
+.location-picker .leaflet-container {
+  font-family: inherit;
+}
+
 .header-content,
 .header-actions,
 .main-nav,

@@ -14,6 +14,7 @@ import { supabase } from "../lib/supabase.js";
 import { formatDate, getDateOffset } from "../utils/format.js";
 
 // Convert database row to the format used by React
+
 function formatDonation(row) {
   return {
     id: row.id,
@@ -23,7 +24,15 @@ function formatDonation(row) {
     description: row.description || "",
     quantity: Number(row.quantity),
     unit: row.unit,
-    location: row.location,
+
+    location: row.location || "",
+    pickupStreet: row.pickup_street || "",
+    pickupCity: row.pickup_city || "",
+    pickupGovernorate: row.pickup_governorate || "",
+
+    pickupLatitude: row.pickup_latitude ?? null,
+    pickupLongitude: row.pickup_longitude ?? null,
+
     expirationDate: row.expiration_date,
     pickupDeadline: row.pickup_deadline?.slice(0, 10),
     image: row.image_url || "",
@@ -33,7 +42,12 @@ function formatDonation(row) {
 }
 
 // Convert React form data to database columns
+
 function prepareDonation(draft, userId) {
+  const pickupStreet = draft.pickupStreet.trim();
+  const pickupCity = draft.pickupCity.trim();
+  const pickupGovernorate = draft.pickupGovernorate.trim();
+
   return {
     donor_id: userId,
     food_name: draft.name.trim(),
@@ -41,7 +55,16 @@ function prepareDonation(draft, userId) {
     description: draft.description.trim(),
     quantity: Number(draft.quantity),
     unit: draft.unit,
-    location: draft.location.trim(),
+
+    location: [pickupStreet, pickupCity, pickupGovernorate].join(", "),
+
+    pickup_street: pickupStreet,
+    pickup_city: pickupCity,
+    pickup_governorate: pickupGovernorate,
+
+    pickup_latitude: Number(draft.pickupLatitude),
+    pickup_longitude: Number(draft.pickupLongitude),
+
     expiration_date: draft.expirationDate,
     pickup_deadline: new Date(`${draft.pickupDeadline}T23:59:59`).toISOString(),
     image_url: draft.image?.trim() || null,
@@ -51,24 +74,60 @@ function prepareDonation(draft, userId) {
 function validateDonation(draft) {
   const quantity = Number(draft.quantity);
 
+  const latitude = Number(draft.pickupLatitude);
+  const longitude = Number(draft.pickupLongitude);
+
+  if (
+    draft.pickupLatitude === null ||
+    draft.pickupLatitude === undefined ||
+    draft.pickupLongitude === null ||
+    draft.pickupLongitude === undefined ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    throw new Error("Please select a valid pickup location on the map.");
+  }
+
   if (!draft.name?.trim()) throw new Error("Enter a food name.");
   if (!draft.category) throw new Error("Choose a food category.");
-  if (!draft.description?.trim())
+  if (!draft.description?.trim()) {
     throw new Error("Add a short food description.");
+  }
+
   if (!Number.isFinite(quantity) || quantity <= 0) {
     throw new Error("Quantity must be greater than zero.");
   }
+
   if (!draft.unit) throw new Error("Choose a quantity unit.");
-  if (!draft.location?.trim()) throw new Error("Enter a pickup location.");
+
+  if (!draft.pickupStreet?.trim()) {
+    throw new Error("Enter the pickup street address.");
+  }
+
+  if (!draft.pickupCity?.trim()) {
+    throw new Error("Enter the pickup city.");
+  }
+
+  if (!draft.pickupGovernorate?.trim()) {
+    throw new Error("Enter the pickup governorate.");
+  }
+
   if (!draft.expirationDate || !draft.pickupDeadline) {
     throw new Error("Enter both dates.");
   }
+
   if (draft.expirationDate < getDateOffset(0)) {
     throw new Error("Expiration date cannot be in the past.");
   }
+
   if (draft.pickupDeadline < getDateOffset(0)) {
     throw new Error("Pickup deadline cannot be in the past.");
   }
+
   if (draft.pickupDeadline > draft.expirationDate) {
     throw new Error(
       "Pickup deadline must be on or before the expiration date.",
@@ -173,6 +232,12 @@ function DonorDonations() {
             p_expiration_date: donationData.expiration_date,
             p_pickup_deadline: donationData.pickup_deadline,
             p_image_url: donationData.image_url,
+            p_pickup_street: donationData.pickup_street,
+            p_pickup_city: donationData.pickup_city,
+            p_pickup_governorate: donationData.pickup_governorate,
+
+            p_pickup_latitude: donationData.pickup_latitude,
+            p_pickup_longitude: donationData.pickup_longitude,
           },
         );
 

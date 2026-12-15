@@ -26,14 +26,18 @@ function VolunteerDeliveries() {
       const { data: deliveryData, error: deliveryError } = await supabase
         .from('deliveries')
         .select(`
-          id,
-          request_id,
-          volunteer_id,
-          pickup_location,
-          delivery_location,
-          status,
-          created_at
-        `)
+  id,
+  request_id,
+  volunteer_id,
+  pickup_location,
+  delivery_location,
+  pickup_latitude,
+  pickup_longitude,
+  delivery_latitude,
+  delivery_longitude,
+  status,
+  created_at
+`)
         .eq('volunteer_id', user.id)
         .order('created_at', { ascending: false })
 
@@ -137,19 +141,27 @@ function VolunteerDeliveries() {
           if (!request || !donation) return null
 
           return {
-            id: delivery.id,
-            requestId: delivery.request_id,
-            volunteerId: delivery.volunteer_id,
-            status:
-              delivery.status.charAt(0).toUpperCase() +
-              delivery.status.slice(1),
-            pickupLocation: delivery.pickup_location,
-            deliveryLocation: delivery.delivery_location,
-            createdAt: delivery.created_at,
-            donation,
-            charity: profileMap.get(request.charity_id) || null,
-            donor: profileMap.get(donation.donorId) || null,
-          }
+  id: delivery.id,
+  requestId: delivery.request_id,
+  volunteerId: delivery.volunteer_id,
+
+  status:
+    delivery.status.charAt(0).toUpperCase() +
+    delivery.status.slice(1),
+
+  pickupLocation: delivery.pickup_location,
+  deliveryLocation: delivery.delivery_location,
+
+  pickupLatitude: delivery.pickup_latitude ?? null,
+  pickupLongitude: delivery.pickup_longitude ?? null,
+  deliveryLatitude: delivery.delivery_latitude ?? null,
+  deliveryLongitude: delivery.delivery_longitude ?? null,
+
+  createdAt: delivery.created_at,
+  donation,
+  charity: profileMap.get(request.charity_id) || null,
+  donor: profileMap.get(donation.donorId) || null,
+}
         })
         .filter(Boolean)
 

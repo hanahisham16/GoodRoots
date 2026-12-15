@@ -1,8 +1,10 @@
+
 import { ImagePlus } from "lucide-react";
 import { useState } from "react";
 import { donationUnits, foodCategories } from "../data/demoData.js";
 import { getDateOffset } from "../utils/format.js";
 import Modal from "./Modal.jsx";
+import LocationPicker from "./LocationPicker.jsx";
 
 const emptyDonation = {
   name: "",
@@ -10,7 +12,11 @@ const emptyDonation = {
   description: "",
   quantity: "",
   unit: "boxes",
-  location: "",
+  pickupStreet: "",
+  pickupCity: "",
+  pickupGovernorate: "",
+  pickupLatitude: null,
+  pickupLongitude: null,
   expirationDate: "",
   pickupDeadline: "",
   image: "",
@@ -23,8 +29,20 @@ function DonationFormModal({
   saving = false,
 }) {
   const [form, setForm] = useState(() =>
-    initialDonation ? { ...initialDonation } : emptyDonation,
+    initialDonation
+      ? {
+          ...emptyDonation,
+          ...initialDonation,
+          pickupStreet:
+            initialDonation.pickupStreet || initialDonation.location || "",
+          pickupCity: initialDonation.pickupCity || "",
+          pickupGovernorate: initialDonation.pickupGovernorate || "",
+          pickupLatitude: initialDonation.pickupLatitude ?? null,
+          pickupLongitude: initialDonation.pickupLongitude ?? null,
+        }
+      : emptyDonation,
   );
+
   const [error, setError] = useState("");
   const isEditing = Boolean(initialDonation);
 
@@ -32,6 +50,15 @@ function DonationFormModal({
     setForm((current) => ({
       ...current,
       [event.target.name]: event.target.value,
+    }));
+    setError("");
+  };
+
+  const updateLocation = (latitude, longitude) => {
+    setForm((current) => ({
+      ...current,
+      pickupLatitude: latitude,
+      pickupLongitude: longitude,
     }));
     setError("");
   };
@@ -45,8 +72,27 @@ function DonationFormModal({
       return;
     }
 
+    if (
+      form.pickupLatitude === null ||
+      form.pickupLongitude === null
+    ) {
+      setError("Please select the pickup location on the map.");
+      return;
+    }
+
     try {
-      await onSave(form);
+      const donationData = {
+        ...form,
+        location: [
+          form.pickupStreet,
+          form.pickupCity,
+          form.pickupGovernorate,
+        ]
+          .filter(Boolean)
+          .join(", "),
+      };
+
+      await onSave(donationData);
     } catch (saveError) {
       setError(saveError.message);
     }
@@ -72,6 +118,7 @@ function DonationFormModal({
               value={form.name}
             />
           </label>
+
           <label className="form-field">
             <span>Food category</span>
             <select
@@ -85,6 +132,7 @@ function DonationFormModal({
               ))}
             </select>
           </label>
+
           <label className="form-field">
             <span>Quantity</span>
             <span className="quantity-input">
@@ -111,6 +159,7 @@ function DonationFormModal({
               </select>
             </span>
           </label>
+
           <label className="form-field form-field-wide">
             <span>Description</span>
             <textarea
@@ -123,17 +172,61 @@ function DonationFormModal({
               value={form.description}
             />
           </label>
+
+          <div className="form-field form-field-wide">
+            <span>Pickup address</span>
+          </div>
+
           <label className="form-field form-field-wide">
-            <span>Pickup location</span>
+            <span>Street address</span>
             <input
-              maxLength={120}
-              name="location"
+              maxLength={150}
+              name="pickupStreet"
               onChange={updateForm}
-              placeholder="Street address or neighborhood"
+              placeholder="Building number, street name, area..."
               required
-              value={form.location}
+              value={form.pickupStreet}
             />
           </label>
+
+          <label className="form-field">
+            <span>City</span>
+            <input
+              maxLength={80}
+              name="pickupCity"
+              onChange={updateForm}
+              placeholder="e.g. Tanta"
+              required
+              value={form.pickupCity}
+            />
+          </label>
+
+          <label className="form-field">
+            <span>Governorate</span>
+            <input
+              maxLength={80}
+              name="pickupGovernorate"
+              onChange={updateForm}
+              placeholder="e.g. Gharbia"
+              required
+              value={form.pickupGovernorate}
+            />
+          </label>
+
+          <div className="form-field form-field-wide">
+            <span>Exact pickup location</span>
+            <p className="form-helper">
+              Zoom in and click the exact location where the volunteer
+              should collect the food.
+            </p>
+
+            <LocationPicker
+              latitude={form.pickupLatitude}
+              longitude={form.pickupLongitude}
+              onChange={updateLocation}
+            />
+          </div>
+
           <label className="form-field">
             <span>Expiration date</span>
             <input
@@ -145,6 +238,7 @@ function DonationFormModal({
               value={form.expirationDate}
             />
           </label>
+
           <label className="form-field">
             <span>Pickup deadline</span>
             <input
@@ -157,6 +251,7 @@ function DonationFormModal({
               value={form.pickupDeadline}
             />
           </label>
+
           <label className="form-field form-field-wide">
             <span>
               Photo URL <small>Optional</small>
@@ -173,14 +268,17 @@ function DonationFormModal({
             </span>
           </label>
         </div>
+
         <p className="form-helper">
           Please only offer food that is safe to store and transport.
         </p>
+
         {error && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
+
         <div className="modal-form-actions">
           <button
             className="button button-muted"
@@ -189,6 +287,7 @@ function DonationFormModal({
           >
             Cancel
           </button>
+
           <button
             className="button button-green"
             disabled={saving}
@@ -199,7 +298,7 @@ function DonationFormModal({
               : isEditing
                 ? "Save changes"
                 : "Publish donation"}
-          </button>{" "}
+          </button>
         </div>
       </form>
     </Modal>

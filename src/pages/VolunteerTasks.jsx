@@ -1,75 +1,79 @@
-
-import { CheckCircle2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
-import DashboardPageHeader from '../components/DashboardPageHeader.jsx'
-import DeliveryCard from '../components/DeliveryCard.jsx'
-import EmptyState from '../components/EmptyState.jsx'
-import { useApp } from '../context/useApp.js'
-import { supabase } from '../lib/supabase.js'
+import { CheckCircle2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import DashboardPageHeader from "../components/DashboardPageHeader.jsx";
+import DeliveryCard from "../components/DeliveryCard.jsx";
+import EmptyState from "../components/EmptyState.jsx";
+import { useApp } from "../context/useApp.js";
+import { supabase } from "../lib/supabase.js";
 
 function VolunteerTasks() {
-  const { user, notify } = useApp()
+  const { user, notify } = useApp();
 
-  const [tasks, setTasks] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [acceptingId, setAcceptingId] = useState('')
-  const [error, setError] = useState('')
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [acceptingId, setAcceptingId] = useState("");
+  const [error, setError] = useState("");
 
   const fetchTasks = useCallback(async () => {
-    setLoading(true)
-    setError('')
+    setLoading(true);
+    setError("");
 
     try {
       const { data: deliveries, error: deliveryError } = await supabase
-        .from('deliveries')
-        .select(`
-          id,
-          request_id,
-          pickup_location,
-          delivery_location,
-          status,
-          created_at
-        `)
-        .eq('status', 'available')
-        .is('volunteer_id', null)
-        .order('created_at', { ascending: false })
+        .from("deliveries")
+        .select(
+          `
+  id,
+  request_id,
+  pickup_location,
+  delivery_location,
+  pickup_latitude,
+  pickup_longitude,
+  delivery_latitude,
+  delivery_longitude,
+  status,
+  created_at
+`,
+        )
+        .eq("status", "available")
+        .is("volunteer_id", null)
+        .order("created_at", { ascending: false });
 
-      if (deliveryError) throw deliveryError
+      if (deliveryError) throw deliveryError;
 
       if (!deliveries?.length) {
-        setTasks([])
-        return
+        setTasks([]);
+        return;
       }
 
-      const requestIds = deliveries.map((delivery) => delivery.request_id)
+      const requestIds = deliveries.map((delivery) => delivery.request_id);
 
       const { data: requests, error: requestError } = await supabase
-        .from('donation_requests')
-        .select('id, donation_id, charity_id')
-        .in('id', requestIds)
+        .from("donation_requests")
+        .select("id, donation_id, charity_id")
+        .in("id", requestIds);
 
-      if (requestError) throw requestError
+      if (requestError) throw requestError;
 
-      const donationIds = [...new Set(requests.map((item) => item.donation_id))]
-      const charityIds = [...new Set(requests.map((item) => item.charity_id))]
+      const donationIds = [
+        ...new Set(requests.map((item) => item.donation_id)),
+      ];
+      const charityIds = [...new Set(requests.map((item) => item.charity_id))];
 
       const [
         { data: donations, error: donationError },
         { data: charities, error: charityError },
       ] = await Promise.all([
-        supabase
-          .from('donations')
-          .select('*')
-          .in('id', donationIds),
+        supabase.from("donations").select("*").in("id", donationIds),
 
         supabase
-          .from('profiles')
-          .select('id, full_name, organization_name, address')
-          .in('id', charityIds),
-      ])
+          .from("profiles")
+          .select("id, full_name, organization_name, address")
+          .in("id", charityIds),
+      ]);
 
-      if (donationError) throw donationError
-      if (charityError) throw charityError
+      if (donationError) throw donationError;
+      if (charityError) throw charityError;
 
       const donationMap = new Map(
         donations.map((item) => [
@@ -85,12 +89,12 @@ function VolunteerTasks() {
             location: item.location,
             expirationDate: item.expiration_date,
             pickupDeadline: item.pickup_deadline,
-            image: item.image_url || '',
+            image: item.image_url || "",
             status: item.status,
             createdAt: item.created_at,
           },
-        ])
-      )
+        ]),
+      );
 
       const charityMap = new Map(
         charities.map((item) => [
@@ -99,51 +103,56 @@ function VolunteerTasks() {
             id: item.id,
             name: item.full_name,
             organization: item.organization_name || item.full_name,
-            location: item.address || '',
+            location: item.address || "",
           },
-        ])
-      )
+        ]),
+      );
 
-      const requestMap = new Map(requests.map((item) => [item.id, item]))
+      const requestMap = new Map(requests.map((item) => [item.id, item]));
 
       const formattedTasks = deliveries
         .map((delivery) => {
-          const request = requestMap.get(delivery.request_id)
+          const request = requestMap.get(delivery.request_id);
           const donation = request
             ? donationMap.get(request.donation_id)
-            : null
+            : null;
 
-          if (!request || !donation) return null
+          if (!request || !donation) return null;
 
           return {
             id: delivery.id,
             requestId: delivery.request_id,
             donation,
-            status: 'Available',
+            status: "Available",
+
             pickupLocation: delivery.pickup_location,
             deliveryLocation: delivery.delivery_location,
+
+            pickupLatitude: delivery.pickup_latitude ?? null,
+            pickupLongitude: delivery.pickup_longitude ?? null,
+            deliveryLatitude: delivery.delivery_latitude ?? null,
+            deliveryLongitude: delivery.delivery_longitude ?? null,
+
             createdAt: delivery.created_at,
             charity: charityMap.get(request.charity_id) || null,
             donor: null,
-          }
+          };
         })
-        .filter(Boolean)
+        .filter(Boolean);
 
       const donorIds = [
         ...new Set(
-          formattedTasks
-            .map((task) => task.donation.donorId)
-            .filter(Boolean)
+          formattedTasks.map((task) => task.donation.donorId).filter(Boolean),
         ),
-      ]
+      ];
 
       if (donorIds.length) {
         const { data: donors, error: donorError } = await supabase
-          .from('profiles')
-          .select('id, full_name, organization_name, address')
-          .in('id', donorIds)
+          .from("profiles")
+          .select("id, full_name, organization_name, address")
+          .in("id", donorIds);
 
-        if (donorError) throw donorError
+        if (donorError) throw donorError;
 
         const donorMap = new Map(
           donors.map((item) => [
@@ -152,48 +161,48 @@ function VolunteerTasks() {
               id: item.id,
               name: item.full_name,
               organization: item.organization_name || item.full_name,
-              location: item.address || '',
+              location: item.address || "",
             },
-          ])
-        )
+          ]),
+        );
 
         formattedTasks.forEach((task) => {
-          task.donor = donorMap.get(task.donation.donorId) || null
-        })
+          task.donor = donorMap.get(task.donation.donorId) || null;
+        });
       }
 
-      setTasks(formattedTasks)
+      setTasks(formattedTasks);
     } catch (err) {
-      setError(err.message)
+      setError(err.message);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [])
+  }, []);
 
   useEffect(() => {
-    fetchTasks()
-  }, [fetchTasks])
+    fetchTasks();
+  }, [fetchTasks]);
 
   const acceptTask = async (task) => {
-    setAcceptingId(task.id)
+    setAcceptingId(task.id);
 
     try {
       const { error: acceptError } = await supabase.rpc(
-        'accept_delivery_task',
-        { p_delivery_id: task.id }
-      )
+        "accept_delivery_task",
+        { p_delivery_id: task.id },
+      );
 
-      if (acceptError) throw acceptError
+      if (acceptError) throw acceptError;
 
-      notify('Delivery accepted. It is now assigned to you.')
-      await fetchTasks()
+      notify("Delivery accepted. It is now assigned to you.");
+      await fetchTasks();
     } catch (err) {
-      notify(err.message, 'error')
-      await fetchTasks()
+      notify(err.message, "error");
+      await fetchTasks();
     } finally {
-      setAcceptingId('')
+      setAcceptingId("");
     }
-  }
+  };
 
   return (
     <div className="dashboard-page">
@@ -230,8 +239,8 @@ function VolunteerTasks() {
                 >
                   <CheckCircle2 size={17} />
                   {acceptingId === delivery.id
-                    ? 'Accepting…'
-                    : 'Accept this delivery'}
+                    ? "Accepting…"
+                    : "Accept this delivery"}
                 </button>
               }
             />
@@ -244,7 +253,7 @@ function VolunteerTasks() {
         />
       )}
     </div>
-  )
+  );
 }
 
-export default VolunteerTasks
+export default VolunteerTasks;

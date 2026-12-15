@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import DashboardPageHeader from '../components/DashboardPageHeader.jsx'
+import LocationPicker from '../components/LocationPicker.jsx'
 import { useApp } from '../context/useApp.js'
 import { foodCategories } from '../data/demoData.js'
 
@@ -11,7 +12,11 @@ function CharityProfile() {
   const [form, setForm] = useState({
     name: user.name || '',
     organization: user.organization || '',
-    location: user.location || '',
+    street: user.street || '',
+    city: user.city || '',
+    governorate: user.governorate || '',
+    latitude: user.latitude ?? null,
+    longitude: user.longitude ?? null,
     foodNeeds: user.foodNeeds?.length ? user.foodNeeds : ['Produce'],
     capacity: user.capacity ?? '',
     pickupDays: user.pickupDays ?? '',
@@ -25,6 +30,17 @@ function CharityProfile() {
     setForm((current) => ({
       ...current,
       [event.target.name]: event.target.value,
+    }))
+
+    setError('')
+    setSuccess('')
+  }
+
+  const updateLocation = (latitude, longitude) => {
+    setForm((current) => ({
+      ...current,
+      latitude,
+      longitude,
     }))
 
     setError('')
@@ -51,6 +67,23 @@ function CharityProfile() {
       return
     }
 
+    if (
+      !form.street.trim() ||
+      !form.city.trim() ||
+      !form.governorate.trim()
+    ) {
+      setError('Please complete the street, city, and governorate fields.')
+      return
+    }
+
+    if (
+      form.latitude === null ||
+      form.longitude === null
+    ) {
+      setError('Please select your organization location on the map.')
+      return
+    }
+
     const capacity =
       form.capacity === '' ? null : Number(form.capacity)
 
@@ -72,12 +105,23 @@ function CharityProfile() {
     setSuccess('')
 
     try {
+      const fullAddress = [
+        form.street.trim(),
+        form.city.trim(),
+        form.governorate.trim(),
+      ].join(', ')
+
       const { error: updateError } = await supabase
         .from('profiles')
         .update({
           full_name: form.name.trim(),
           organization_name: form.organization.trim(),
-          address: form.location.trim(),
+          street: form.street.trim(),
+          city: form.city.trim(),
+          governorate: form.governorate.trim(),
+          address: fullAddress,
+          latitude: form.latitude,
+          longitude: form.longitude,
           food_needs: form.foodNeeds,
           capacity,
           pickup_days: pickupDays,
@@ -139,13 +183,36 @@ function CharityProfile() {
           </label>
 
           <label className="form-field form-field-wide">
-            <span>Neighborhood or service area</span>
+            <span>Street address</span>
             <input
-              name="location"
+              autoComplete="street-address"
+              name="street"
               onChange={updateField}
-              placeholder="e.g. Central District"
+              placeholder="e.g. 15 El Geish Street, Building 2"
               required
-              value={form.location}
+              value={form.street}
+            />
+          </label>
+
+          <label className="form-field">
+            <span>City</span>
+            <input
+              name="city"
+              onChange={updateField}
+              placeholder="e.g. Tanta"
+              required
+              value={form.city}
+            />
+          </label>
+
+          <label className="form-field">
+            <span>Governorate</span>
+            <input
+              name="governorate"
+              onChange={updateField}
+              placeholder="e.g. Gharbia"
+              required
+              value={form.governorate}
             />
           </label>
 
@@ -174,6 +241,20 @@ function CharityProfile() {
               value={form.pickupDays}
             />
           </label>
+        </div>
+
+        <div className="profile-location-section">
+          <h3>Organization location</h3>
+          <p>
+            Select the exact location of your organization on the map.
+            This location will be used for delivery directions.
+          </p>
+
+          <LocationPicker
+            latitude={form.latitude}
+            longitude={form.longitude}
+            onChange={updateLocation}
+          />
         </div>
 
         <fieldset className="food-needs-field profile-food-needs">

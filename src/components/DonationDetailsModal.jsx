@@ -27,8 +27,21 @@ function DonationDetailsModal({ donation, donor, recommendation, onClose, onRequ
         <p className="donation-detail-description">{donation.description}</p>
         <div className="donation-detail-grid">
           <div><Package size={17} /><span><small>Quantity</small><strong>{donation.quantity} {donation.unit}</strong></span></div>
-          <div><MapPin size={17} /><span><small>Pickup location</small><strong>{donation.location}</strong></span></div>
-          <div><CalendarDays size={17} /><span><small>Pickup deadline</small><strong>{formatDate(donation.pickupDeadline)}</strong></span></div>
+<div>
+  <MapPin size={17} />
+  <span>
+    <small>Pickup address</small>
+    <strong>
+      {[
+        donation.pickupStreet,
+        donation.pickupCity,
+        donation.pickupGovernorate,
+      ]
+        .filter(Boolean)
+        .join(", ") || donation.location || "Address not available"}
+    </strong>
+  </span>
+</div>          <div><CalendarDays size={17} /><span><small>Pickup deadline</small><strong>{formatDate(donation.pickupDeadline)}</strong></span></div>
           <div><CalendarDays size={17} /><span><small>Expires</small><strong>{formatDate(donation.expirationDate)}</strong></span></div>
           {donor && <div><Store size={17} /><span><small>Donor</small><strong>{donor.organization}</strong></span></div>}
         </div>

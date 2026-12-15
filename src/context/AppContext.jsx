@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createId, roles } from "../data/demoData.js";
 import {
@@ -17,7 +18,20 @@ function publicUser(profile) {
     email: profile.email,
     role: profile.role,
     organization: profile.organization_name,
-    location: profile.address,
+
+    street: profile.street || "",
+city: profile.city || "",
+governorate: profile.governorate || "",
+
+// Organization map coordinates
+latitude: profile.latitude ?? null,
+longitude: profile.longitude ?? null,
+
+location:
+  [profile.street, profile.city, profile.governorate]
+    .filter(Boolean)
+    .join(", ") || profile.address || "",
+
     foodNeeds: profile.food_needs || [],
     capacity: profile.capacity,
     pickupDays: profile.pickup_days,
@@ -26,12 +40,24 @@ function publicUser(profile) {
 }
 
 function validateAccount(account) {
-  const { name, email, password, role, organization, foodNeeds } = account;
+  const {
+    name,
+    email,
+    password,
+    role,
+    organization,
+    foodNeeds,
+    street,
+    city,
+    governorate,
+  } = account;
 
   if (!name?.trim()) throw new Error("Enter your name.");
+
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || "")) {
     throw new Error("Enter a valid email address.");
   }
+
   if (!password || password.length < 6) {
     throw new Error("Password must be at least 6 characters.");
   }
@@ -42,6 +68,18 @@ function validateAccount(account) {
 
   if (!organization?.trim()) {
     throw new Error("Enter your organization or group name.");
+  }
+
+  if (!street?.trim()) {
+    throw new Error("Enter your street address.");
+  }
+
+  if (!city?.trim()) {
+    throw new Error("Enter your city.");
+  }
+
+  if (!governorate?.trim()) {
+    throw new Error("Enter your governorate.");
   }
 
   if (
@@ -70,6 +108,7 @@ export function AppProvider({ children }) {
   const dataRef = useRef(data);
 
   const [user, setUser] = useState(null);
+
   const refreshUser = useCallback(async () => {
     if (!user?.id) return;
 
@@ -78,6 +117,7 @@ export function AppProvider({ children }) {
 
     return updatedProfile;
   }, [user?.id]);
+
   const [authLoading, setAuthLoading] = useState(true);
 
   const [toast, setToast] = useState(() =>
@@ -164,7 +204,6 @@ export function AppProvider({ children }) {
 
       setAuthLoading(true);
 
-      // Load the profile after the auth event finishes
       Promise.resolve().then(() => {
         if (active) loadProfile(session?.user || null);
       });
@@ -241,7 +280,9 @@ export function AppProvider({ children }) {
       name: accountDetails.name?.trim(),
       email: accountDetails.email?.trim().toLowerCase(),
       organization: accountDetails.organization?.trim(),
-      location: accountDetails.location?.trim(),
+      street: accountDetails.street?.trim(),
+      city: accountDetails.city?.trim(),
+      governorate: accountDetails.governorate?.trim(),
     };
 
     validateAccount(values);
@@ -255,7 +296,9 @@ export function AppProvider({ children }) {
           full_name: values.name,
           role: values.role,
           organization: values.organization,
-          location: values.location || "Central District",
+          street: values.street,
+          city: values.city,
+          governorate: values.governorate,
           foodNeeds: values.role === "charity" ? values.foodNeeds : [],
         },
       },
@@ -279,7 +322,6 @@ export function AppProvider({ children }) {
   }, []);
 
   // Login with Supabase
-
   const login = useCallback(
     async ({ email, password }) => {
       const normalizedEmail = email?.trim().toLowerCase();
